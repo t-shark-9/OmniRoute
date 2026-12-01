@@ -241,6 +241,10 @@ test("forwards multipart images, Gemini video submission and polling, and xAI vi
   for (const [provider, path, body] of [
     ["gemini", "/v1beta/models/veo-3:predictLongRunning", '{ "instances": [] }'],
     ["gemini", "/v1beta/models/veo-3/operations/op123", undefined],
+    ["gemini", "/v1beta/interactions", '{"model":"gemini-omni-1.2-flash","input":"a sunset"}'],
+    ["gemini", "/v1beta/interactions/v1_example", undefined],
+    ["gemini", "/v1beta/models/gemini-3.1-flash-image:generateContent", '{"contents":[]}'],
+    ["xai", "/v1/videos/generations", '{"model":"grok-imagine-video","prompt":"a sunset"}'],
     ["xai", "/v1/videos/job123", undefined],
   ] as const) {
     const response = await forwardNativeRequest(
@@ -256,6 +260,38 @@ test("forwards multipart images, Gemini video submission and polling, and xAI vi
     assert.equal(response.status, 200, await response.clone().text());
     assert.deepEqual(await response.json(), { done: true, response: { native: true } });
   }
+  const file = "/v1beta/files/example:download";
+  const media = await forwardNativeRequest(
+    request(`/gemini${file}?alt=media`, key.key),
+    "gemini",
+    file,
+    async (url, init) => {
+      const headers = new Headers(init.headers);
+      if (new URL(String(url)).host === "generativelanguage.googleapis.com") {
+        assert.equal(headers.get("x-goog-api-key"), "media-gemini");
+        return Response.redirect("https://storage.googleapis.com/generated/example");
+      }
+      assert.equal(String(url), "https://storage.googleapis.com/generated/example");
+      assert.equal(headers.get("x-goog-api-key"), null);
+      return new Response(new Uint8Array([0, 1, 2]), { headers: { "content-type": "video/mp4" } });
+    }
+  );
+  assert.equal(media.status, 200);
+  assert.equal(media.headers.get("content-type"), "video/mp4");
+  assert.deepEqual(new Uint8Array(await media.arrayBuffer()), new Uint8Array([0, 1, 2]));
+  let untrustedRequests = 0;
+  const refused = await forwardNativeRequest(
+    request(`/gemini${file}?alt=media`, key.key),
+    "gemini",
+    file,
+    async () => {
+      untrustedRequests++;
+      return Response.redirect("https://example.invalid/generated/video.mp4");
+    }
+  );
+  assert.equal(refused.status, 502);
+  assert.equal(untrustedRequests, 1);
+  assert.equal(containsNativeConnector({ previous_interaction_id: "v1_example" }), true);
   assert.equal(nativeHttpTarget("openai", "POST", "/v1/videos"), null);
   assert.equal(nativeHttpTarget("gemini", "GET", "/v1beta/models/.."), null);
 });

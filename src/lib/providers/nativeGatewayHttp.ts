@@ -10,6 +10,8 @@ import {
 
 import {
   containsNativeConnector,
+  GEMINI_INTERACTIONS_PATH,
+  isGeminiFilePath,
   nativeHttpTarget,
   nativeProvider,
   parseNativeJson,
@@ -27,7 +29,16 @@ const modelField = z
   .regex(/^(?:models\/)?[a-zA-Z0-9][a-zA-Z0-9._:-]{0,199}$/)
   .optional();
 const jsonBody = z.object({ model: modelField }).passthrough();
-const queryFields = new Set(["alt", "pageSize", "pageToken", "limit", "before", "after", "order"]);
+const queryFields = new Set([
+  "alt",
+  "pageSize",
+  "pageToken",
+  "limit",
+  "before",
+  "after",
+  "order",
+  "stream",
+]);
 const responseFields = [
   "content-type",
   "content-disposition",
@@ -119,6 +130,45 @@ function providerResponse(response: Response): Response {
   return new Response(response.body, { status: response.status, headers });
 }
 
+async function sendNativeRequest(
+  send: typeof proxyFetch,
+  target: URL,
+  init: FetchWithDispatcherOptions,
+  allowFileRedirect: boolean
+): Promise<Response> {
+  let url = target;
+  let headers = new Headers(init.headers);
+  for (let redirects = 0; ; redirects++) {
+    const response = await send(url, { ...init, headers });
+    if (
+      !allowFileRedirect ||
+      redirects >= 3 ||
+      ![301, 302, 303, 307, 308].includes(response.status)
+    ) {
+      return response;
+    }
+    const location = response.headers.get("location");
+    if (!location) return response;
+    const next = new URL(location, url);
+    const sameProvider = next.origin === target.origin && isGeminiFilePath(next.pathname);
+    const googleStorage =
+      next.hostname === "storage.googleapis.com" ||
+      next.hostname.endsWith(".storage.googleapis.com");
+    if (
+      next.protocol !== "https:" ||
+      next.username ||
+      next.password ||
+      next.port ||
+      (!sameProvider && !googleStorage)
+    )
+      return response;
+    void response.body?.cancel().catch(() => {});
+    url = next;
+    headers = new Headers(init.headers);
+    if (!sameProvider) headers.delete("x-goog-api-key");
+  }
+}
+
 export async function forwardNativeRequest(
   request: Request,
   provider: string,
@@ -132,6 +182,13 @@ export async function forwardNativeRequest(
     const apiKey = await authenticateNativeGateway(request.headers);
     if (!apiKey) return nativeError(provider, 401, "A valid OmniRoute API key is required");
     const payload = await parseNativePayload(request, path === "/v1/images/edits");
+    if (
+      provider === "gemini" &&
+      path === GEMINI_INTERACTIONS_PATH &&
+      (!payload.model?.startsWith("gemini-omni-") || payload.body?.agent != null)
+    ) {
+      return nativeError(provider, 400, "Gemini video interactions require a Gemini Omni model");
+    }
     if (target.model && payload.model && target.model !== payload.model) {
       return nativeError(provider, 400, "The URL and body specify different models");
     }
@@ -164,7 +221,12 @@ export async function forwardNativeRequest(
       [PROXY_FETCH_NO_REPLAY]: true,
     };
     return await runWithProxyContextOrDirect(access.proxy.proxy, async () => {
-      const response = await send(upstream, init);
+      const response = await sendNativeRequest(
+        send,
+        upstream,
+        init,
+        provider === "gemini" && request.method === "GET" && isGeminiFilePath(path)
+      );
       if (response.status === 401 || response.status === 403) {
         // Credential failures can contain fragments of the provider key.
         void response.body?.cancel().catch(() => {});

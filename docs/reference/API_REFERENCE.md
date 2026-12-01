@@ -59,16 +59,16 @@ Enable **Allow native API forwarding** on an API-key connection in the provider'
 
 Append the provider API path to the gateway prefix below. Use the original model ID, body, and tool definitions. The gateway replaces credentials and forwards the response stream in the provider's format.
 
-| Provider  | Gateway prefix         | Native inference and media                                                          |
-| --------- | ---------------------- | ----------------------------------------------------------------------------------- |
-| Anthropic | `/v1/native/anthropic` | `/v1/messages`, token counts, Anthropic web search                                  |
-| OpenAI    | `/v1/native/openai`    | Responses, Chat Completions, Images, Responses web search, Realtime                 |
-| Gemini    | `/v1/native/gemini`    | Gemini generate and stream, Google Search grounding, Imagen, Veo, Gemini Live       |
-| xAI       | `/v1/native/xai`       | Responses, Chat Completions, Web Search and X Search, images, video, realtime voice |
+| Provider  | Gateway prefix         | Native inference and media                                                                                                                                                                            |
+| --------- | ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Anthropic | `/v1/native/anthropic` | `/v1/messages`, token counts, Anthropic web search                                                                                                                                                    |
+| OpenAI    | `/v1/native/openai`    | Responses, Chat Completions, Images, Responses web search, Realtime                                                                                                                                   |
+| Gemini    | `/v1/native/gemini`    | Gemini generate and stream, Google Search grounding, [Nano Banana images](https://aistudio.google.com/docs/image-generation), [Gemini Omni video](https://aistudio.google.com/docs/omni), Gemini Live |
+| xAI       | `/v1/native/xai`       | Responses, Chat Completions, Web Search and X Search, images, video, realtime voice                                                                                                                   |
 
 Use **Allow account connectors** to enable forwarding of connector tools on that connection. This is off by default. Hosted search works through the same provider key when you include the provider's search tool in the request. Connector-enabled accounts can also reuse saved response or session state. For a new Claude OAuth login, add `connectors=0` to `/api/oauth/claude/authorize` to omit the connector permission.
 
-The OpenAI SDK's base URL ends in `/v1/native/openai/v1`. The Anthropic SDK and Gemini SDK base URLs end in their provider prefix. Authenticate with an OmniRoute key using Bearer, `x-api-key`, or `x-goog-api-key`. Pass the router connection header on stateful requests when there is a choice of connections. For Gemini Veo polling and downloads, prepend the same gateway prefix to the provider path from the job result.
+The OpenAI SDK's base URL ends in `/v1/native/openai/v1`. The Anthropic SDK and Gemini SDK base URLs end in their provider prefix. Authenticate with an OmniRoute key using Bearer, `x-api-key`, or `x-goog-api-key`. Pass the router connection header on stateful requests when there is a choice of connections. Submit Gemini Omni video with `/v1beta/interactions`. For polling and downloads, prepend the same gateway prefix to the provider path from the result.
 
 Use WebSockets at `/v1/native/openai/v1/realtime` or `/v1/native/xai/v1/realtime`. Gemini Live also accepts `/v1/live` and `/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent`. Gemini accepts the OmniRoute key in the `key` query parameter for clients using Google's URL format. HTTP clients can check Gemini Live readiness at `GET /api/v1/live`.
 

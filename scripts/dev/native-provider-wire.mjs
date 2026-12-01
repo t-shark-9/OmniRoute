@@ -24,6 +24,9 @@ const geminiAction = new RegExp(
 );
 const geminiOperation = new RegExp(`^/v1(?:beta)?/(?:models/${MODEL}/)?operations/${ID}$`);
 const geminiDownload = new RegExp(`^/(?:download/)?v1(?:beta)?/files/${ID}(?::download)?$`);
+const geminiInteraction = new RegExp(`^/v1beta/interactions/${ID}$`);
+export const GEMINI_INTERACTIONS_PATH = "/v1beta/interactions";
+export const isGeminiFilePath = (path) => geminiDownload.test(path);
 const xaiVideoStatus = new RegExp(`^/v1/videos/${ID}$`);
 const IMAGE_PATHS = new Set(["/v1/images/generations", "/v1/images/edits"]);
 const XAI_VIDEO_PATHS = new Set([
@@ -37,7 +40,10 @@ export function nativeHttpTarget(provider, method, path) {
   if (method === "GET") {
     const catalog = (provider === "gemini" ? geminiCatalog : modelCatalog).exec(path);
     if (catalog) return { category: "models", model: catalog[1] };
-    if (provider === "gemini" && (geminiOperation.test(path) || geminiDownload.test(path))) {
+    if (
+      provider === "gemini" &&
+      (geminiOperation.test(path) || geminiInteraction.test(path) || isGeminiFilePath(path))
+    ) {
       return { category: "video" };
     }
     if (provider === "xai" && xaiVideoStatus.test(path)) return { category: "video" };
@@ -45,11 +51,13 @@ export function nativeHttpTarget(provider, method, path) {
   }
   if (method !== "POST") return null;
   if (provider === "gemini") {
+    if (path === GEMINI_INTERACTIONS_PATH) return { category: "video" };
     const action = geminiAction.exec(path);
     if (!action) return null;
     const [, model, operation] = action;
-    const category =
-      operation === "predictLongRunning" ? "video" : operation === "predict" ? "images" : "chat";
+    const isImage =
+      operation === "predict" || (operation !== "countTokens" && /-image(?:-|$)/.test(model));
+    const category = operation === "predictLongRunning" ? "video" : isImage ? "images" : "chat";
     return { category, model };
   }
   if (provider === "anthropic") {
@@ -90,6 +98,7 @@ const CONNECTOR_FIELDS = new Set([
   "retrieval",
   "cachedcontent",
   "previousresponseid",
+  "previousinteractionid",
   "conversation",
 ]);
 const TOOL_CONTAINERS = new Set([
