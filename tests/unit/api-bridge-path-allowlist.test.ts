@@ -2,8 +2,7 @@
  * The API-only port (API_PORT) relays a fixed set of public LLM routes to the dashboard
  * port and answers 404 for everything else, so the dashboard UI and the management API
  * are never reachable through it. Gemini-native clients (Gemini CLI, google-genai SDK)
- * call /v1beta/models/...; those must be relayed like /v1, while /api/* (other than the
- * OAuth callback) stays blocked.
+ * call /v1beta/models/...; those must be relayed like /v1, while only specific API paths such as OAuth and Gemini Live readiness relay.
  */
 
 import test from "node:test";
@@ -74,6 +73,21 @@ test("the existing OpenAI-compatible routes are still relayed", async () => {
       assert.equal(res.status, 200, `${path} should be relayed`);
     }
     assert.equal(relayed.length, 4);
+  });
+});
+
+test("Jimply's Live endpoints and native provider base URLs relay on the API port", async () => {
+  await withBridge(async (apiPort, relayed) => {
+    const paths = [
+      "/v1/native/openai/v1/responses",
+      "/v1/live",
+      "/api/v1/live",
+      "/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent",
+    ];
+    for (const path of paths) assert.equal((await get(apiPort, path)).status, 200);
+    assert.deepEqual(relayed, paths);
+    assert.equal((await get(apiPort, "/api/internal/native-realtime")).status, 404);
+    assert.equal((await get(apiPort, "/api/v1/live/extra")).status, 404);
   });
 });
 

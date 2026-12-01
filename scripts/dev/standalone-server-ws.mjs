@@ -233,7 +233,14 @@ function wrapUpgradeListener(server, listener) {
         return;
       }
       const proxy = getProxy(server);
-      if (await proxy.nativeRealtime.handleUpgrade(req, socket, head)) return;
+      // Other listeners (including the API-only bridge) must forward the
+      // upgrade to the dashboard so the private broker is reached there.
+      const dashboardPort = Number(process.env.PORT || process.env.DASHBOARD_PORT || "3000");
+      if (
+        getPort(server) === dashboardPort &&
+        (await proxy.nativeRealtime.handleUpgrade(req, socket, head))
+      )
+        return;
       const handled = await proxy.responses.handleUpgrade(req, socket, head);
       if (handled) return;
       return listener.call(this, req, socket, head);
