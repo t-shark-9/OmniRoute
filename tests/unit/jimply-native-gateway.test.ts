@@ -26,6 +26,7 @@ const { createProviderConnection, updateProviderConnection } =
 const { createApiKey, updateApiKeyPermissions } = await import("../../src/lib/db/apiKeys.ts");
 const { setBudget } = await import("../../src/domain/costRules.ts");
 const { forwardNativeRequest } = await import("../../src/lib/providers/nativeGatewayHttp.ts");
+const { nativeRealtimeProxyUrl } = await import("../../src/lib/providers/nativeGatewayAccess.ts");
 const { GET: authorizeOAuth } =
   await import("../../src/app/api/oauth/[provider]/[action]/route.ts");
 
@@ -337,4 +338,14 @@ test("native websocket relays binary and text frames, rejects connector events a
     await new Promise<void>((resolve) => upstream.close(() => resolve()));
     await new Promise<void>((resolve) => gateway.close(() => resolve()));
   }
+});
+
+test("realtime egress supports direct and HTTP CONNECT without treating edge relays as proxies", () => {
+  assert.equal(nativeRealtimeProxyUrl(null), null);
+  assert.match(nativeRealtimeProxyUrl("http://proxy.example.invalid:3128"), /^http:\/\/proxy/);
+  assert.equal(nativeRealtimeProxyUrl("socks5://proxy.example.invalid:1080"), undefined);
+  assert.equal(
+    nativeRealtimeProxyUrl({ type: "vercel", host: "relay.example.invalid" }),
+    undefined
+  );
 });

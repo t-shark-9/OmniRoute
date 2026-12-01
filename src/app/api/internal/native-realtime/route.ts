@@ -4,12 +4,12 @@ import {
   authenticateNativeGateway,
   nativeError,
   nativeGatewayAccess,
+  nativeRealtimeProxyUrl,
   nativeUpstreamHeaders,
 } from "@/lib/providers/nativeGatewayAccess";
 import { readSubjectFromHeaders } from "@/server/authz/assertAuth";
 import { buildHandshakeOriginRequest, isWebSocketOriginAllowed } from "@/server/origin/wsOrigin";
 import { timingSafeCompare } from "@/shared/utils/timingSafeCompare";
-import { proxyConfigToUrl } from "@omniroute/open-sse/utils/proxyDispatcher.ts";
 
 export const runtime = "nodejs";
 
@@ -52,9 +52,8 @@ export async function POST(request: Request) {
       connection
     );
     if (access.ok === false) return access.rejection;
-    const proxy = access.proxy.proxy;
-    const proxyUrl = proxy && proxyConfigToUrl(proxy);
-    if (proxy && (!proxyUrl || !["http", "https"].includes(String(proxy.type ?? "http")))) {
+    const proxyUrl = nativeRealtimeProxyUrl(access.proxy.proxy);
+    if (proxyUrl === undefined) {
       return nativeError(
         provider,
         503,

@@ -2,6 +2,7 @@ import {
   authenticateNativeGateway,
   nativeError,
   nativeGatewayAccess,
+  nativeRealtimeProxyUrl,
 } from "@/lib/providers/nativeGatewayAccess";
 
 export const dynamic = "force-dynamic";
@@ -17,10 +18,9 @@ export async function GET(request: Request) {
       request.headers.get("x-omniroute-connection")
     );
     if (access.ok === false) return access.rejection;
-    const proxy = access.proxy.proxy;
     const live =
       Boolean(process.env.OMNIROUTE_NATIVE_WS_SECRET) &&
-      (!proxy || ["http", "https"].includes(String(proxy.type ?? "http")));
+      nativeRealtimeProxyUrl(access.proxy.proxy) !== undefined;
     return Response.json({ live }, { headers: { "cache-control": "no-store" } });
   } catch {
     return nativeError("gemini", 503, "Native Live status is unavailable");

@@ -9,6 +9,7 @@ import { enforceApiKeyPolicy, type ApiKeyMetadata } from "@/shared/utils/apiKeyP
 import { hasApiKeyModelRestrictions } from "@/shared/utils/resolvedModelAccess";
 import { resolveKeyConnectionScope } from "@/sse/services/keyConnectionScope";
 import { isExclusiveLeaseManagedKey } from "@/sse/services/leaseContext";
+import { proxyConfigToUrl } from "@omniroute/open-sse/utils/proxyDispatcher.ts";
 
 import { nativeProvider } from "../../../scripts/dev/native-provider-wire.mjs";
 
@@ -159,4 +160,20 @@ export function nativeUpstreamHeaders(provider: string, key: string, client: Hea
     headers.set("anthropic-version", "2023-06-01");
   }
   return headers;
+}
+
+/** null means direct. undefined means the configured egress cannot carry WebSockets. */
+export function nativeRealtimeProxyUrl(
+  proxy: Awaited<ReturnType<typeof resolveProxyForConnection>>["proxy"]
+): string | null | undefined {
+  if (!proxy) return null;
+  if (typeof proxy !== "string" && !["http", "https"].includes(String(proxy.type ?? "http"))) {
+    return undefined;
+  }
+  try {
+    const url = proxyConfigToUrl(proxy);
+    return url && /^https?:\/\//i.test(url) ? url : undefined;
+  } catch {
+    return undefined;
+  }
 }
