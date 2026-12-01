@@ -375,7 +375,7 @@ export async function POST(request) {
   // the internal self-loop bearer, that of the caller key it names
   // (x-omniroute-self-loop-key-id, resolved by enforceApiKeyPolicy). null = the
   // key is not connection-scoped.
-  const scope = await resolveKeyConnectionScope(policy.apiKeyInfo);
+  const scope = await resolveKeyConnectionScope(policy.apiKeyInfo, request);
   if (scope.rejection) return scope.rejection;
   const { allowedConnections } = scope;
 

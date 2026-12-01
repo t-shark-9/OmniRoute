@@ -194,7 +194,7 @@ async function postHandler(request: Request, context: unknown) {
   const policy = await enforceApiKeyPolicy(request, body.model || "search");
   if (policy.rejection) return policy.rejection;
   // GHSA-3w2r: provider credentials stay inside the key's connection scope.
-  const scope = await resolveKeyConnectionScope(policy.apiKeyInfo);
+  const scope = await resolveKeyConnectionScope(policy.apiKeyInfo, request);
   if (scope.rejection) return scope.rejection;
   const { allowedConnections } = scope;
 

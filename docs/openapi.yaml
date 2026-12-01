@@ -1659,6 +1659,20 @@ paths:
         "502":
           description: All upstream providers failed
 
+  /api/v1/connections/capabilities:
+    get:
+      tags: [Chat]
+      summary: Discover capabilities of the OAuth connections granted to this API key
+      security:
+        - BearerAuth: []
+      responses:
+        "200":
+          description: A list of scoped connection IDs, providers, and supported routes
+        "401":
+          description: A valid OmniRoute API key is required
+        "403":
+          description: Explicit provider connection grants are required
+
   /api/v1/native/{provider}/{path}:
     parameters:
       - name: provider

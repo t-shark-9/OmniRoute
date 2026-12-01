@@ -87,7 +87,8 @@ function noEligibleConnectionResponse(): Response {
  * the key is quota-exclusive. An empty result is refused, never "unfiltered".
  */
 export async function resolveKeyConnectionScope(
-  apiKeyInfo: KeyScopeApiKeyInfo | null | undefined
+  apiKeyInfo: KeyScopeApiKeyInfo | null | undefined,
+  request?: Pick<Request, "headers">
 ): Promise<KeyConnectionScope> {
   let allowed = intersectAllowedConnectionIds(apiKeyInfo?.allowedConnections ?? null, null);
 
@@ -108,6 +109,24 @@ export async function resolveKeyConnectionScope(
 
   if (Array.isArray(allowed) && allowed.length === 0) {
     return { allowedConnections: null, rejection: noEligibleConnectionResponse() };
+  }
+  const pin = request?.headers.get("x-omniroute-connection");
+  if (pin != null) {
+    if (!/^[A-Za-z0-9_-]{1,200}$/.test(pin)) {
+      return {
+        allowedConnections: null,
+        rejection: errorResponse(400, "Invalid provider connection ID"),
+      };
+    }
+    // A pin selects from the caller's existing grants. It grants no access on
+    // an anonymous request or on an unrestricted key with no explicit grant.
+    if (!allowed?.includes(pin) || !stringList(apiKeyInfo?.allowedConnections).includes(pin)) {
+      return {
+        allowedConnections: null,
+        rejection: errorResponse(403, "Provider connection is unavailable to this key"),
+      };
+    }
+    return { allowedConnections: [pin], rejection: null };
   }
   return { allowedConnections: allowed, rejection: null };
 }

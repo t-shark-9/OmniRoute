@@ -49,6 +49,7 @@ import {
 import * as log from "@/sse/utils/logger";
 import { toJsonErrorPayload } from "@/shared/utils/upstreamError";
 import { enforceApiKeyPolicy } from "@/shared/utils/apiKeyPolicy";
+import { resolveKeyConnectionScope } from "@/sse/services/keyConnectionScope";
 import {
   resolveImageRouteModel,
   resolveImageModelPrefix,
@@ -683,11 +684,8 @@ async function postHandler(request: Request, _context?: unknown) {
     if (combo) {
       const comboPolicy = await enforceApiKeyPolicy(request, fullModel);
       if (comboPolicy.rejection) return comboPolicy.rejection;
-      const comboAllowedConnections =
-        comboPolicy.apiKeyInfo?.allowedConnections &&
-        comboPolicy.apiKeyInfo.allowedConnections.length > 0
-          ? comboPolicy.apiKeyInfo.allowedConnections
-          : null;
+      const scope = await resolveKeyConnectionScope(comboPolicy.apiKeyInfo, request);
+      if (scope.rejection) return scope.rejection;
       return executeImageEditCombo(fullModel, {
         options: input.options,
         prompt,
@@ -698,7 +696,7 @@ async function postHandler(request: Request, _context?: unknown) {
         imageMime,
         imageInputCount,
         hasMask,
-        allowedConnections: comboAllowedConnections,
+        allowedConnections: scope.allowedConnections,
         request,
         accounting: { apiKeyInfo: comboPolicy.apiKeyInfo, startTime },
       });
@@ -727,10 +725,9 @@ async function postHandler(request: Request, _context?: unknown) {
   const policy = await enforceApiKeyPolicy(request, fullModel);
   if (policy.rejection) return policy.rejection;
 
-  const allowedConnections =
-    policy.apiKeyInfo?.allowedConnections && policy.apiKeyInfo.allowedConnections.length > 0
-      ? policy.apiKeyInfo.allowedConnections
-      : null;
+  const scope = await resolveKeyConnectionScope(policy.apiKeyInfo, request);
+  if (scope.rejection) return scope.rejection;
+  const { allowedConnections } = scope;
   const accounting: EditAccountingBase = { apiKeyInfo: policy.apiKeyInfo, startTime };
 
   const parsed = parseImageModel(resolvedModel);

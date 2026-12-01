@@ -241,7 +241,7 @@ export async function POST(request) {
   const apiKeyName = policy.apiKeyInfo?.name || null;
   // GHSA-3w2r: credential selection (direct and per combo target) stays inside
   // the key's connection scope, the same scope chat applies.
-  const scope = await resolveKeyConnectionScope(policy.apiKeyInfo);
+  const scope = await resolveKeyConnectionScope(policy.apiKeyInfo, request);
   if (scope.rejection) return scope.rejection;
   const { allowedConnections } = scope;
 

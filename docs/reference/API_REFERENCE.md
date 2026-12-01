@@ -53,6 +53,14 @@ Each deployment serves its own copy of the spec at `/openapi.yaml`, generated fr
 
 ---
 
+## Capabilities of signed-in provider connections
+
+`GET /v1/connections/capabilities` lists the routes the existing OAuth connections can serve for a connection-scoped OmniRoute API key. The response includes provider and connection IDs, supported protocols, and known media model IDs. Use the same key and send the returned connection ID in `x-omniroute-connection`. The selection narrows the existing access grant. The gateway reports provider access and quota errors from the selected account.
+
+For Codex, use its existing `/v1/responses` route with a Codex model and the built-in `image_generation` tool. The Images API also accepts eligible `codex/` image models for clients that use the image endpoints. Both paths use the selected Codex connection. For hosted search, use the tool listed for the connection on its native Responses or Messages route. Other signed-in media capabilities are advertised when their existing gateway adapter is enabled. Availability also depends on the provider's plan and model permissions.
+
+A client can send `x-omniroute-compression: off` on standard HTTP chat requests to disable prompt compression, or use the OmniRoute key's existing Compression setting.
+
 ## Native provider APIs
 
 Enable **Allow native API forwarding** on an API-key connection in the provider's connection editor. Use an OmniRoute API key restricted to that connection. If a key has multiple enabled connections for one provider, select one with the `x-omniroute-connection` header. The dashboard API stores the settings as `providerSpecificData.nativeRouting` and `providerSpecificData.includeConnectors`.
