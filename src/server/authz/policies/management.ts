@@ -1,4 +1,5 @@
 import { createHash, timingSafeEqual } from "node:crypto";
+import { timingSafeCompare } from "../../../shared/utils/timingSafeCompare";
 import { isModelSyncInternalRequest } from "../../../shared/services/modelSyncScheduler";
 import { isAuthRequired, isDashboardSessionAuthenticated } from "../../../shared/utils/apiAuth";
 import type { AuthOutcome, PolicyContext, RoutePolicy } from "../context";
@@ -71,6 +72,18 @@ export const managementPolicy: RoutePolicy = {
   routeClass: "MANAGEMENT",
   async evaluate(ctx: PolicyContext): Promise<AuthOutcome> {
     const path = ctx.classification.normalizedPath;
+
+    if (path === "/api/internal/native-realtime") {
+      const secret = process.env.OMNIROUTE_NATIVE_WS_SECRET;
+      if (
+        secret &&
+        isLoopbackRequest(ctx) &&
+        timingSafeCompare(ctx.request.headers.get("x-omniroute-native-ws-secret"), secret)
+      ) {
+        return allow({ kind: "management_key", id: "native-ws-bridge" });
+      }
+      return reject(404, "not_found", "Not found");
+    }
 
     // Codex Responses-over-WS bridge: honor the per-process bridge secret before
     // the loopback/auth gates so the proxy's internal calls aren't 401'd (which

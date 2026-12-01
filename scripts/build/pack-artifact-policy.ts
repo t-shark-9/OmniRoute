@@ -75,6 +75,8 @@ export const APP_STAGING_ALLOWED_EXACT_PATHS: string[] = [
   // tests/unit/pack-artifact-server-ws-closure.test.ts.
   "systemd-notify.mjs",
   "responses-ws-proxy.mjs",
+  "native-realtime-proxy.mjs",
+  "native-provider-wire.mjs",
   "bin/chatgpt-web-codex-mcp.mjs",
   "scripts/dev/sync-env.mjs",
   "scripts/dev/tls-options.mjs",
@@ -223,6 +225,7 @@ export const PACK_ARTIFACT_ROOT_ALLOWED_EXACT_PATHS: string[] = [
   "scripts/packs/optionalPackManifest.mjs",
   "scripts/build/sync-env.mjs",
   "scripts/dev/responses-ws-proxy.mjs",
+  "scripts/dev/native-provider-wire.mjs",
   // Imported by scripts/dev/responses-ws-proxy.mjs.
   "scripts/dev/peer-stamp.mjs",
   "scripts/dev/sync-env.mjs",
@@ -266,6 +269,8 @@ export const PACK_ARTIFACT_REQUIRED_PATHS: string[] = [
   "dist/server.js",
   "dist/server-ws.mjs",
   "dist/responses-ws-proxy.mjs",
+  "dist/native-realtime-proxy.mjs",
+  "dist/native-provider-wire.mjs",
   "dist/peer-stamp.mjs",
   "dist/main-server-timeouts.mjs",
   // server-ws.mjs import (sd_notify helper) — enforced by the closure test.

@@ -346,6 +346,8 @@ export function validateProviderSpecificData(
   }
 
   validateBooleanField(data.blockClientTierFields, "blockClientTierFields", ctx);
+  validateBooleanField(data.nativeRouting, "nativeRouting", ctx);
+  validateBooleanField(data.includeConnectors, "includeConnectors", ctx);
 
   const openaiStoreEnabled = data.openaiStoreEnabled;
   if (openaiStoreEnabled !== undefined && typeof openaiStoreEnabled !== "boolean") {

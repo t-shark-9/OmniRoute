@@ -143,6 +143,8 @@ export default function EditConnectionModal({
   const provider = connection?.provider || providerId;
   const connectionAuthType = connection?.authType;
   const connectionProviderSpecificData = connection?.providerSpecificData;
+  const supportsNativeRouting =
+    connectionAuthType === "apikey" && ["anthropic", "openai", "gemini", "xai"].includes(provider);
   // A retired offer must not trap an existing free-only preference or clear it silently.
   const showFreeModelsToggle =
     providerSupportsFreeOnlyImport(provider) ||
@@ -164,6 +166,8 @@ export default function EditConnectionModal({
     healthCheckInterval: "" as number | "",
     baseUrl: "",
     targetFormat: "",
+    nativeRouting: false,
+    includeConnectors: false,
     cx: "",
     region: "",
     awsAccessKeyId: "",
@@ -396,6 +400,8 @@ export default function EditConnectionModal({
         healthCheckInterval: connection.healthCheckInterval ?? "",
         baseUrl: existingBaseUrl || defaultBaseUrl,
         targetFormat: existingTargetFormat || "",
+        nativeRouting: connection.providerSpecificData?.nativeRouting === true,
+        includeConnectors: connection.providerSpecificData?.includeConnectors === true,
         cx: existingCx,
         region:
           existingRegion ||
@@ -793,6 +799,12 @@ export default function EditConnectionModal({
         // { ...existing, ...incoming }, so an undefined/omitted key would keep the
         // previously-saved `true` and unchecking would never take effect.
         updates.providerSpecificData.importFreeModelsOnly = formData.importFreeModelsOnly === true;
+      }
+
+      if (supportsNativeRouting && updates.providerSpecificData) {
+        updates.providerSpecificData.nativeRouting = formData.nativeRouting;
+        updates.providerSpecificData.includeConnectors =
+          formData.nativeRouting && formData.includeConnectors;
       }
       testModel.applyTo(updates.providerSpecificData);
       if (!credits.applyTo(updates.providerSpecificData)) return setSaveError(credits.error);
@@ -1495,6 +1507,30 @@ export default function EditConnectionModal({
               t,
               "apiProtocolHint",
               "Some providers publish the same models over more than one protocol. Leave the default unless you need the alternative."
+            )}
+          />
+        )}
+        {supportsNativeRouting && (
+          <Toggle
+            checked={formData.nativeRouting}
+            onChange={(checked) => setFormData({ ...formData, nativeRouting: checked })}
+            label={providerText(t, "nativeRoutingLabel", "Allow native API forwarding")}
+            description={providerText(
+              t,
+              "nativeRoutingHint",
+              "Use this connection with a scoped OmniRoute key and your provider’s native API. Usage is billed by the provider."
+            )}
+          />
+        )}
+        {supportsNativeRouting && formData.nativeRouting && (
+          <Toggle
+            checked={formData.includeConnectors}
+            onChange={(checked) => setFormData({ ...formData, includeConnectors: checked })}
+            label={providerText(t, "nativeConnectorsLabel", "Allow account connectors")}
+            description={providerText(
+              t,
+              "nativeConnectorsHint",
+              "Built-in web search is available with account connectors off."
             )}
           />
         )}

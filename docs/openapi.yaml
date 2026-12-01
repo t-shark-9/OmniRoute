@@ -1659,6 +1659,61 @@ paths:
         "502":
           description: All upstream providers failed
 
+  /api/v1/native/{provider}/{path}:
+    parameters:
+      - name: provider
+        in: path
+        required: true
+        schema:
+          type: string
+          enum: [anthropic, openai, gemini, xai]
+      - name: path
+        in: path
+        required: true
+        description: The provider API path, including its API version.
+        schema:
+          type: string
+    get:
+      tags: [Chat]
+      summary: Read a provider model, catalog, or media job in its native format
+      security:
+        - BearerAuth: []
+      responses:
+        "200":
+          description: The native provider response
+        "403":
+          description: No eligible provider connection, or key policy denies the operation
+    post:
+      tags: [Chat]
+      summary: Submit a request using a provider's native inference or media protocol
+      security:
+        - BearerAuth: []
+      responses:
+        "200":
+          description: The native provider response or event stream
+        "403":
+          description: Provider connection or connector policy denies the request
+
+  /api/v1/live:
+    get:
+      tags: [Chat]
+      summary: Check whether this key can use the Gemini Live relay
+      security:
+        - BearerAuth: []
+      responses:
+        "200":
+          description: Gemini Live readiness
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [live]
+                properties:
+                  live:
+                    type: boolean
+        "403":
+          description: No eligible provider connection, or key policy denies the operation
+
   /api/v1/ws:
     get:
       tags: [Chat]

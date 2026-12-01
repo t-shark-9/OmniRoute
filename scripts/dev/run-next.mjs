@@ -7,6 +7,7 @@ import next from "next";
 import { bootstrapEnv } from "../build/bootstrap-env.mjs";
 import { resolveRuntimePorts, withRuntimePortEnv } from "../build/runtime-env.mjs";
 import { createOmnirouteWsBridge } from "./v1-ws-bridge.mjs";
+import { createNativeRealtimeProxy } from "./native-realtime-proxy.mjs";
 import { createResponsesWsProxy } from "./responses-ws-proxy.mjs";
 import { createNextUpgradeRelay } from "./next-upgrade-relay.mjs";
 import { ensurePeerStampToken, stampPeerIp } from "./peer-stamp.mjs";
@@ -117,6 +118,7 @@ process.env.OMNIROUTE_BOUND_HOST = hostname;
 const isBun = Boolean(process.versions.bun);
 const useTurbopack = dev && mergedEnv.OMNIROUTE_USE_TURBOPACK !== "0" && !isBun;
 process.env.OMNIROUTE_WS_BRIDGE_SECRET ||= randomUUID();
+process.env.OMNIROUTE_NATIVE_WS_SECRET = randomUUID();
 // Per-process secret used to prove the trusted peer-IP stamp came from this
 // server (read by the authz middleware in the same process). See peer-stamp.mjs.
 ensurePeerStampToken();
@@ -197,6 +199,10 @@ async function start() {
     baseUrl: `http://127.0.0.1:${dashboardPort}`,
     bridgeSecret: process.env.OMNIROUTE_WS_BRIDGE_SECRET,
   });
+  const nativeRealtime = createNativeRealtimeProxy({
+    baseUrl: `http://127.0.0.1:${dashboardPort}`,
+    secret: process.env.OMNIROUTE_NATIVE_WS_SECRET,
+  });
   const wsBridge = createOmnirouteWsBridge({
     baseUrl: `http://127.0.0.1:${dashboardPort}`,
   });
@@ -233,6 +239,7 @@ async function start() {
     try {
       // Older Node 24 versions deliver h2c to the upgrade listener.
       if (handleH2cUpgrade(server, req, socket, head)) return;
+      if (await nativeRealtime.handleUpgrade(req, socket, head)) return;
       const responsesWsHandled = await responsesWsProxy.handleUpgrade(req, socket, head);
       if (responsesWsHandled) return;
       const handled = await wsBridge.handleUpgrade(req, socket, head);

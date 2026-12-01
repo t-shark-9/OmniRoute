@@ -2,6 +2,7 @@ import http from "node:http";
 import net from "node:net";
 import { randomUUID } from "node:crypto";
 import { createResponsesWsProxy } from "./responses-ws-proxy.mjs";
+import { createNativeRealtimeProxy } from "./native-realtime-proxy.mjs";
 import { ensurePeerStampToken, wrapRequestListenerWithPeerStamp } from "./peer-stamp.mjs";
 import { maybeHandleWebdav, WEBDAV_PREFIX } from "./webdav-handler.mjs";
 import methodGuard from "./http-method-guard.cjs";
@@ -134,6 +135,7 @@ if (tlsOptions) {
 }
 
 process.env.OMNIROUTE_WS_BRIDGE_SECRET ||= randomUUID();
+process.env.OMNIROUTE_NATIVE_WS_SECRET = randomUUID();
 // Per-process secret proving the trusted peer-IP stamp came from this server.
 ensurePeerStampToken();
 
@@ -152,10 +154,17 @@ function getProxy(server) {
   const existing = proxiesByPort.get(port);
   if (existing) return existing;
 
-  const proxy = createResponsesWsProxy({
-    baseUrl: `http://127.0.0.1:${port}`,
-    bridgeSecret: process.env.OMNIROUTE_WS_BRIDGE_SECRET,
-  });
+  const proxy = {
+    responses: createResponsesWsProxy({
+      baseUrl: `http://127.0.0.1:${port}`,
+      bridgeSecret: process.env.OMNIROUTE_WS_BRIDGE_SECRET,
+    }),
+    nativeRealtime: createNativeRealtimeProxy({
+      baseUrl: `${process.env.OMNIROUTE_INTERNAL_SCHEME}://127.0.0.1:${port}`,
+      secret: process.env.OMNIROUTE_NATIVE_WS_SECRET,
+      tlsCert: tlsOptions?.cert,
+    }),
+  };
   proxiesByPort.set(port, proxy);
   return proxy;
 }
@@ -223,7 +232,9 @@ function wrapUpgradeListener(server, listener) {
         proxyLiveWs(req, socket, head);
         return;
       }
-      const handled = await getProxy(server).handleUpgrade(req, socket, head);
+      const proxy = getProxy(server);
+      if (await proxy.nativeRealtime.handleUpgrade(req, socket, head)) return;
+      const handled = await proxy.responses.handleUpgrade(req, socket, head);
       if (handled) return;
       return listener.call(this, req, socket, head);
     } catch (error) {

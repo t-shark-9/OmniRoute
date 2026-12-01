@@ -205,6 +205,17 @@ export async function GET(
         searchParams.get("redirect_uri") || "http://localhost:8080/callback";
       const redirectUri = resolveBrowserOAuthRedirectUri(provider, requestedRedirectUri);
       const authData = generateAuthData(provider, redirectUri);
+      // Keep the existing OAuth flow. Claude is the provider with a distinct
+      // account-connector scope Jimply can omit when starting a model-only login.
+      if (provider === "claude" && searchParams.get("connectors") === "0" && authData.authUrl) {
+        const authorization = new URL(authData.authUrl);
+        const scopes = authorization.searchParams.get("scope")?.split(/\s+/) ?? [];
+        authorization.searchParams.set(
+          "scope",
+          scopes.filter((scope) => scope !== "user:mcp_servers").join(" ")
+        );
+        authData.authUrl = authorization.toString();
+      }
       if (provider === "qoder" && !authData.authUrl) {
         return NextResponse.json({
           ...authData,
